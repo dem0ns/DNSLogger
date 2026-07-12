@@ -89,24 +89,25 @@ func (h *fullHandler) ServeDNS(w dns.ResponseWriter, r *dns.Msg) {
 				A:   net.ParseIP(respIP),
 			})
 		} else {
-			// No rule matched → forward to upstream DNS
+			// No rule matched → forward to upstream DNS and mirror its response.
+			// When upstream has no answer (NXDOMAIN / empty), stay consistent with
+			// upstream instead of fabricating a default IP.
 			upstreamMsg := upstreamResolveMsg(domainClean)
-			if upstreamMsg != nil && len(upstreamMsg.Answer) > 0 {
-				msg.Answer = upstreamMsg.Answer
-				// Extract IP from upstream answer for logging
-				for _, ans := range upstreamMsg.Answer {
-					if a, ok := ans.(*dns.A); ok {
-						respIP = a.A.String()
-						break
+			if upstreamMsg == nil {
+				// Upstream unreachable → SERVFAIL
+				msg.SetRcode(r, dns.RcodeServerFailure)
+			} else {
+				msg.SetRcode(r, upstreamMsg.Rcode)
+				if len(upstreamMsg.Answer) > 0 {
+					msg.Answer = upstreamMsg.Answer
+					// Extract IP from upstream answer for logging
+					for _, ans := range upstreamMsg.Answer {
+						if a, ok := ans.(*dns.A); ok {
+							respIP = a.A.String()
+							break
+						}
 					}
 				}
-			}
-			if respIP == "" {
-				respIP = config["return_ip"]
-				msg.Answer = append(msg.Answer, &dns.A{
-					Hdr: dns.RR_Header{Name: domain, Rrtype: dns.TypeA, Class: dns.ClassINET, Ttl: 0},
-					A:   net.ParseIP(respIP),
-				})
 			}
 		}
 

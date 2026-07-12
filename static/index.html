@@ -6,11 +6,17 @@
 <title>DNSLogger</title>
 <style>
 :root {
-    --bg: #f6f8fa; --bg-card: #ffffff; --bg-input: #ffffff;
+    --bg: #f6f8fa; --bg-card: #ffffff; --bg-input: #ffffff; --bg-subtle: #f6f8fa;
     --border: #d0d7de; --text: #1f2328; --text-dim: #656d76;
     --accent: #0969da; --accent-hover: #0550ae;
     --red: #cf222e; --green: #1a7f37; --orange: #bf8700;
     --radius: 6px;
+}
+[data-theme="dark"] {
+    --bg: #0d1117; --bg-card: #161b22; --bg-input: #0d1117; --bg-subtle: #161b22;
+    --border: #30363d; --text: #c9d1d9; --text-dim: #8b949e;
+    --accent: #58a6ff; --accent-hover: #79b8ff;
+    --red: #f85149; --green: #3fb950; --orange: #d29922;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
@@ -22,6 +28,8 @@ a { color: var(--accent); text-decoration: none; }
 .lang-switch { display: flex; gap: 2px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 2px; }
 .lang-btn { padding: 4px 10px; font-size: 12px; border: none; background: transparent; color: var(--text-dim); cursor: pointer; border-radius: 4px; transition: all 0.15s; }
 .lang-btn.active { background: var(--accent); color: #fff; }
+.theme-btn { padding: 4px 10px; font-size: 14px; border: 1px solid var(--border); background: transparent; color: var(--text); border-radius: var(--radius); cursor: pointer; line-height: 1; transition: all 0.2s; }
+.theme-btn:hover { border-color: var(--accent); color: var(--accent); }
 .container { max-width: 1200px; margin: 0 auto; padding: 20px 24px; }
 .tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 0; }
 .tab { padding: 8px 16px; cursor: pointer; border: 1px solid transparent; border-bottom: none; border-radius: var(--radius) var(--radius) 0 0; color: var(--text-dim); font-size: 14px; transition: all 0.2s; }
@@ -40,9 +48,9 @@ button.btn-outline:hover { border-color: var(--accent); color: var(--accent); }
 button.btn-sm { padding: 4px 10px; font-size: 12px; }
 .table-wrap { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
-th { background: #f6f8fa; text-align: left; padding: 10px 12px; font-weight: 600; color: var(--text-dim); font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+th { background: var(--bg-subtle); text-align: left; padding: 10px 12px; font-weight: 600; color: var(--text-dim); font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
 td { padding: 8px 12px; border-top: 1px solid var(--border); }
-tr:hover td { background: #f6f8fa; }
+tr:hover td { background: var(--bg-subtle); }
 .mono { font-family: 'SFMono-Regular', Consolas, monospace; font-size: 12px; }
 .pagination { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; font-size: 13px; color: var(--text-dim); }
 .pagination .btns { display: flex; gap: 4px; }
@@ -71,14 +79,14 @@ tr:hover td { background: #f6f8fa; }
 .toast-error { background: var(--red); color: #fff; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
 .live-panel { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-.live-header { display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: #f6f8fa; border-bottom: 1px solid var(--border); font-size: 13px; }
+.live-header { display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: var(--bg-subtle); border-bottom: 1px solid var(--border); font-size: 13px; }
 .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-dim); }
 .live-dot.connected { background: var(--green); animation: pulse 2s infinite; }
 .live-dot.error { background: var(--red); }
 @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
 .live-stream { max-height: 360px; overflow-y: auto; font-family: 'SFMono-Regular', Consolas, monospace; font-size: 12px; }
 .live-entry { display: flex; gap: 12px; padding: 6px 16px; border-bottom: 1px solid var(--border); animation: slideIn 0.2s; align-items: center; }
-.live-entry:hover { background: #f6f8fa; }
+.live-entry:hover { background: var(--bg-subtle); }
 .live-time { color: var(--text-dim); white-space: nowrap; min-width: 80px; }
 .live-domain { color: var(--accent); font-weight: 600; min-width: 180px; }
 .live-ip { color: var(--green); font-weight: 600; min-width: 100px; }
@@ -95,6 +103,7 @@ tr:hover td { background: #f6f8fa; }
             <button class="lang-btn active" onclick="setLang('zh')">中文</button>
             <button class="lang-btn" onclick="setLang('en')">EN</button>
         </div>
+        <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="夜间模式">🌙</button>
     </div>
 </div>
 
@@ -126,6 +135,8 @@ tr:hover td { background: #f6f8fa; }
                 <input id="logSearch" data-i18n-placeholder="searchHistory" placeholder="搜索历史域名...">
                 <button class="btn-outline" onclick="loadLogs()" data-i18n="refresh">刷新</button>
                 <div style="flex:1"></div>
+                <button class="btn-outline btn-sm" onclick="downloadLogs('csv')" data-i18n="downloadCsv">下载 CSV</button>
+                <button class="btn-outline btn-sm" onclick="downloadLogs('json')" data-i18n="downloadJson">下载 JSON</button>
                 <button class="btn-danger btn-sm" onclick="clearLogs()" data-i18n="clearHistory">清空历史</button>
             </div>
             <div class="table-wrap">
@@ -226,6 +237,19 @@ let ws = null;
 let livePaused = false;
 let liveCount = 0;
 let lang = localStorage.getItem('lang') || 'zh';
+let theme = localStorage.getItem('theme') || 'light';
+
+// --- Theme (night mode) ---
+function applyTheme() {
+    document.documentElement.setAttribute('data-theme', theme);
+    const btn = document.getElementById('themeBtn');
+    if (btn) { btn.textContent = theme === 'dark' ? '☀️' : '🌙'; btn.title = theme === 'dark' ? '日间模式' : '夜间模式'; }
+}
+function toggleTheme() {
+    theme = theme === 'dark' ? 'light' : 'dark';
+    localStorage.setItem('theme', theme);
+    applyTheme();
+}
 
 // --- i18n ---
 const i18n = {
@@ -234,6 +258,7 @@ const i18n = {
         connecting: '连接中...', connected: '已连接', disconnected: '已断开，3秒后重连...', connError: '连接错误',
         pause: '⏸ 暂停', resume: '▶ 继续', clear: '清空', waitingDNS: '等待 DNS 请求...',
         searchHistory: '搜索历史域名...', refresh: '刷新', clearHistory: '清空历史',
+        downloadCsv: '下载 CSV', downloadJson: '下载 JSON', downloadFail: '下载失败',
         thDomain: '域名', thType: '类型', thRespIP: '响应IP', thSrc: '来源', thTime: '时间',
         noHistory: '暂无历史记录', prev: '上一页', next: '下一页',
         basicConfig: '基本配置', cfgReturnIP: '默认返回 IP — 拦截域名时的默认 IP（规则未单独配置时使用）',
@@ -259,6 +284,7 @@ const i18n = {
         connecting: 'Connecting...', connected: 'Connected', disconnected: 'Disconnected, reconnecting in 3s...', connError: 'Connection Error',
         pause: '⏸ Pause', resume: '▶ Resume', clear: 'Clear', waitingDNS: 'Waiting for DNS requests...',
         searchHistory: 'Search history domains...', refresh: 'Refresh', clearHistory: 'Clear History',
+        downloadCsv: 'Download CSV', downloadJson: 'Download JSON', downloadFail: 'Download failed',
         thDomain: 'Domain', thType: 'Type', thRespIP: 'Response IP', thSrc: 'Source', thTime: 'Time',
         noHistory: 'No history records', prev: 'Prev', next: 'Next',
         basicConfig: 'Basic Config', cfgReturnIP: 'Default Return IP — used when rule has no IP configured',
@@ -392,6 +418,24 @@ function logsNext() { logsOffset += logsLimit; loadLogs(); }
 async function clearLogs() {
     try { await fetch(API + '/api/logs', {method: 'DELETE'}); toast(t('logsCleared')); logsOffset = 0; loadLogs(); } catch(e) { toast(t('clearFail'), 'error'); }
 }
+async function downloadLogs(format) {
+    const domain = document.getElementById('logSearch').value.trim();
+    const url = API + `/api/logs/download?format=${encodeURIComponent(format)}&domain=${encodeURIComponent(domain)}`;
+    try {
+        const res = await fetch(url);
+        if (!res.ok) { toast(t('downloadFail'), 'error'); return; }
+        // Server sets Content-Disposition with a filename; fall back to a default.
+        const blob = await res.blob();
+        const disp = res.headers.get('Content-Disposition') || '';
+        const m = disp.match(/filename="([^"]+)"/);
+        const name = m ? m[1] : `dnslog.${format}`;
+        const objUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = objUrl; a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(objUrl);
+    } catch(e) { toast(t('downloadFail'), 'error'); }
+}
 
 // --- Config ---
 async function loadConfig() {
@@ -470,7 +514,6 @@ async function toggleRule(id, rule, enabled) {
     await fetch(API + '/api/filters/' + id, { method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(rule) });
 }
 async function deleteRule(id) {
-    if (!confirm(t('confirmDelete'))) return;
     await fetch(API + '/api/filters/' + id, {method: 'DELETE'});
     toast(t('ruleDeleted')); loadRules();
 }
@@ -487,6 +530,7 @@ document.getElementById('logSearch').addEventListener('input', () => {
 });
 
 // --- Init ---
+applyTheme();
 applyLang();
 loadLogs();
 </script>

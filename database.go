@@ -168,6 +168,38 @@ func ClearDNSLogs() error {
 	return err
 }
 
+// ExportDNSLogs returns all logs matching the optional domain filter, ordered
+// newest-first. Unlike QueryDNSLogs it has no LIMIT/OFFSET so the caller can
+// pull the full dataset for download.
+func ExportDNSLogs(domain string) ([]DNSLog, error) {
+	var rows *sql.Rows
+	var err error
+	if domain != "" {
+		rows, err = db.Query("SELECT id, domain, type, resp, src, datetime(created_at) FROM dnslog WHERE domain LIKE ? ORDER BY id DESC", "%"+domain+"%")
+	} else {
+		rows, err = db.Query("SELECT id, domain, type, resp, src, datetime(created_at) FROM dnslog ORDER BY id DESC")
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var logs []DNSLog
+	for rows.Next() {
+		var d DNSLog
+		var timeCreated string
+		if err := rows.Scan(&d.Id, &d.Domain, &d.Type, &d.Resp, &d.Src, &timeCreated); err != nil {
+			continue
+		}
+		d.Created, _ = time.Parse(TimeLayout, timeCreated)
+		logs = append(logs, d)
+	}
+	if logs == nil {
+		logs = []DNSLog{}
+	}
+	return logs, nil
+}
+
 // --- Config Operations ---
 
 func GetConfigMap() map[string]string {

@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"embed"
+	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -68,6 +70,10 @@ func StartHTTPServer(addr string) {
 		c.Data(200, "text/html; charset=utf-8", data)
 	})
 
+	// --- DNS-over-HTTPS (RFC 8484) ---
+	r.GET("/dns-query", handleDoH)
+	r.POST("/dns-query", handleDoH)
+
 	// WebSocket endpoint for live log streaming
 	r.GET("/ws/logs", func(c *gin.Context) {
 		conn, err := websocket.Accept(c.Writer, c.Request, &websocket.AcceptOptions{
@@ -115,6 +121,49 @@ func StartHTTPServer(addr string) {
 			return
 		}
 		c.JSON(200, gin.H{"count": count})
+	})
+
+	// --- Logs download (CSV / JSON) ---
+	r.GET("/api/logs/download", func(c *gin.Context) {
+		domain := c.Query("domain")
+		logs, err := ExportDNSLogs(domain)
+		if err != nil {
+			c.JSON(500, gin.H{"error": err.Error()})
+			return
+		}
+
+		format := c.DefaultQuery("format", "csv")
+		stamp := time.Now().Format("20060102-150405")
+		base := "dnslog-" + stamp
+		if domain != "" {
+			base = "dnslog-" + sanitizeFilename(domain) + "-" + stamp
+		}
+
+		switch format {
+		case "json":
+			data, err := json.Marshal(logs)
+			if err != nil {
+				c.JSON(500, gin.H{"error": err.Error()})
+				return
+			}
+			c.Header("Content-Disposition", `attachment; filename="`+base+`.json"`)
+			c.Data(200, "application/json; charset=utf-8", data)
+		default:
+			var buf bytes.Buffer
+			// UTF-8 BOM so Excel opens non-ASCII domains correctly.
+			buf.Write([]byte{0xEF, 0xBB, 0xBF})
+			w := csv.NewWriter(&buf)
+			w.Write([]string{"ID", "Domain", "Type", "Response IP", "Source", "Time"})
+			for _, l := range logs {
+				w.Write([]string{
+					strconv.Itoa(l.Id), l.Domain, l.Type, l.Resp, l.Src,
+					l.Created.Format(TimeLayout),
+				})
+			}
+			w.Flush()
+			c.Header("Content-Disposition", `attachment; filename="`+base+`.csv"`)
+			c.Data(200, "text/csv; charset=utf-8", buf.Bytes())
+		}
 	})
 
 	r.POST("/api/validate", func(c *gin.Context) {
@@ -259,4 +308,14 @@ func StartHTTPServer(addr string) {
 
 	fmt.Printf("[*] HTTP API: %s\n", addr)
 	_ = r.Run(addr)
+}
+
+// sanitizeFilename strips path separators and wildcards so a user-supplied
+// domain can be embedded into a Content-Disposition filename safely.
+func sanitizeFilename(s string) string {
+	s = regexp.MustCompile(`[\\/:*?"<>|]`).ReplaceAllString(s, "")
+	if s == "" {
+		s = "filter"
+	}
+	return s
 }
